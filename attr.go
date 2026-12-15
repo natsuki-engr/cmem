@@ -17,12 +17,6 @@ import (
 
 var attrKey = regexp.MustCompile(`^[a-z0-9_.-]+$`)
 
-// multiFlag is a flag that can be given more than once.
-type multiFlag []string
-
-func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
-func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
-
 // parseAttr splits "key=value" or "key". hasValue is false for a bare key.
 func parseAttr(s string) (key, value string, hasValue bool, err error) {
 	key, value, hasValue = strings.Cut(s, "=")
@@ -101,37 +95,6 @@ func attrSession(db *sql.DB, flagValue string) (string, error) {
 		return id, nil
 	}
 	return "", fmt.Errorf("no session: pass --session <id> (CLAUDE_CODE_SESSION_ID is not set)")
-}
-
-func runAttr(args []string) error {
-	if len(args) == 0 {
-		return fmt.Errorf("usage: cmem attr set|rm|list ...")
-	}
-	sub, args := args[0], args[1:]
-	fs := newFlags("attr " + sub)
-	var session, key string
-	strFlag(fs, &session, "s", "session")
-	if sub == "list" {
-		strFlag(fs, &key, "k", "key")
-	}
-	pos, err := parseInterleaved(fs, args)
-	if err != nil {
-		return err
-	}
-	return withDB(func(db *sql.DB) error {
-		switch sub {
-		case "set":
-			return attrSet(db, os.Stdout, session, pos)
-		case "rm":
-			return attrRm(db, os.Stdout, session, pos)
-		case "list":
-			if key != "" {
-				return attrListKey(db, os.Stdout, key)
-			}
-			return attrList(db, os.Stdout, session)
-		}
-		return fmt.Errorf("unknown attr command %q", sub)
-	})
 }
 
 func attrSet(db *sql.DB, w io.Writer, session string, pairs []string) error {

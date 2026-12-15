@@ -87,27 +87,40 @@ A local install copies the files. After you change `skills/cmem/SKILL.md`, run t
 ## Usage
 
 ```
-cmem search <query...> [flags]   full-text search (newest first)
-    -p, --project S   cwd/project contains S
-    --since DATE      --until DATE (YYYY-MM-DD or 'YYYY-MM-DD HH:MM', local time)
-    -s, --session ID  session id prefix           --role user|assistant
-    -t, --type LIST   text,thinking,tool_use,tool_result,meta,compact_summary,all (default text)
-    -a, --attr K=V    session has attribute K=V (or K with any value); repeatable, ANDed
-    --live            exclude branches abandoned by rewind
-    -n, --limit N     default 20                  -w, --width N  snippet width (default 160)
-cmem show <message-id> [-B N] [-A N] [-t LIST] [-w N]
-    the conversation around a message, along its own branch (default -B 6 -A 10, -t text,tool_use)
-cmem log <session-id-prefix> [--head N | --tail N] [-t LIST] [-w N] [--all]
-    a session's conversation in order (default -t text, live branch only)
-cmem sessions [-p S] [-a K=V]... [--title S] [--since DATE] [--until DATE] [-n N]
-cmem attr set [-s SESSION] KEY=VALUE...   attach attributes (default session: $CLAUDE_CODE_SESSION_ID)
-cmem attr rm [-s SESSION] KEY[=VALUE]...
-cmem attr list [-s SESSION] | --key KEY
-cmem stats
-cmem import [--all | <transcript.jsonl>...]
-cmem integration install|uninstall|status [claude]
-cmem hook
+search                   Full-text search across past conversations, newest first.
+show                     Show the conversation around a message, along its own branch.
+log                      Show a session's conversation in order.
+sessions                 List sessions, most recently active first.
+attr set|rm|list         Manage key=value attributes attached to sessions.
+stats                    Show database counts.
+import                   Import transcripts into the database.
+integration install|uninstall|status
+                         Register or remove the Claude Code hooks and permission.
 ```
+
+`cmem --help` and `cmem <command> --help` list every flag. The help is generated from the flag definitions in `cli.go` with [kong](https://github.com/alecthomas/kong). The most used flags:
+
+- `search <query...>`
+  - `-p` project
+  - `-a K=V` attribute (repeatable)
+  - `--since` and `--until`
+  - `-t` block types (comma-separated)
+  - `--live`
+  - `-n` limit
+  - `-w` snippet width
+- `show <message-id>`
+  - `-B` and `-A` (messages before and after)
+  - `-t` block types
+  - `-w` width
+- `log <session>`
+  - `--head` or `--tail`
+  - `--all`
+- `sessions`
+  - `-p` project
+  - `-a K=V` attribute
+  - `--title`
+  - `--since` and `--until`
+- `attr set [-s SESSION] KEY=VALUE...`. The default session is `$CLAUDE_CODE_SESSION_ID`.
 
 A typical lookup:
 
@@ -120,7 +133,7 @@ $ cmem search timeout -p my-repo -n 3
 $ cmem show 1545 -B 4 -A 4
 ```
 
-Flags may come before or after the positional arguments. Output is plain text with size limits, so an agent can read it directly.
+Flags may come before or after the positional arguments. Output is plain text with size limits, so an agent can read it directly. Usage errors exit with status 80, and other errors exit with status 1.
 
 ### Session attributes
 

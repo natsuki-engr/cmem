@@ -35,25 +35,6 @@ func settingsPath() string {
 	return filepath.Join(home, ".claude", "settings.json")
 }
 
-func runIntegration(args []string) error {
-	if len(args) == 0 {
-		return fmt.Errorf("usage: cmem integration install|uninstall|status [claude]")
-	}
-	sub := args[0]
-	if len(args) > 1 && args[1] != "claude" {
-		return fmt.Errorf("unknown integration target %q (only claude is supported)", args[1])
-	}
-	switch sub {
-	case "install":
-		return integrationInstall()
-	case "uninstall":
-		return integrationUninstall()
-	case "status":
-		return integrationStatus()
-	}
-	return fmt.Errorf("unknown integration command %q", sub)
-}
-
 // ---- an order-preserving JSON object, so settings.json keeps its layout ----
 
 type object struct {
@@ -215,7 +196,7 @@ func (s *settings) save() error {
 	return os.Rename(tmp, s.path)
 }
 
-type hookCmd struct {
+type hookEntryCmd struct {
 	Type    string `json:"type"`
 	Command string `json:"command"`
 	Timeout int    `json:"timeout,omitempty"`
@@ -337,7 +318,7 @@ func (s *settings) addCmemHooks(command string) error {
 			}
 		}
 		g := newObject()
-		if err := g.set("hooks", []hookCmd{{Type: "command", Command: command, Timeout: 10}}); err != nil {
+		if err := g.set("hooks", []hookEntryCmd{{Type: "command", Command: command, Timeout: 10}}); err != nil {
 			return err
 		}
 		gb, err := marshal(g)
