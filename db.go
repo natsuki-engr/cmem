@@ -76,6 +76,19 @@ CREATE TABLE IF NOT EXISTS images (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_images_ident ON images(session_id, message_uuid, image_index);
 
+-- Attributes a user or a skill attached to a session (cmem attr). They exist
+-- only here, so imports never delete them, and a session can get them before
+-- its transcript is imported.
+CREATE TABLE IF NOT EXISTS attrs (
+    session_id TEXT NOT NULL,
+    key        TEXT NOT NULL,
+    value      TEXT NOT NULL,
+    source     TEXT NOT NULL DEFAULT 'manual',
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (session_id, key, value)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_attrs_kv ON attrs(key, value);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
     content,
     content='messages',

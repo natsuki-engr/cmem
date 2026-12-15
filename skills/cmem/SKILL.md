@@ -26,7 +26,13 @@ Run `cmem` from Bash. Its output is size-limited, so you can read it directly.
    - It follows the parent links and shows only the branch of the conversation the message is on.
    - `-B` / `-A` set how many messages to show before and after. `-t text` shows message bodies only. `-w` sets the characters per message.
    - To continue, run the `cmem show <id> -B 0 -A N` printed at the end.
-3. **Browse sessions**:
+3. **Find sessions by attribute**: a session can carry `key=value` attributes, for example `topic=login`.
+   - `cmem sessions -a topic=login` lists the sessions that have it.
+   - `cmem attr list --key topic` shows the values in use.
+   - Attributes exist only on sessions someone tagged. If this finds nothing, fall back to full-text search.
+   - To restrict a search to those sessions: `cmem search <terms> -a topic=login`.
+   - To tag the current session: `cmem attr set key=value`. Do this only when the user or another skill asks for it.
+4. **Browse sessions**:
    - `cmem sessions -p <project> --title <words>` lists sessions.
    - `cmem log <session-id prefix> --tail 30` shows one session's conversation in order.
 

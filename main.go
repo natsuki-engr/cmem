@@ -27,13 +27,17 @@ usage:
       --since DATE      --until DATE (YYYY-MM-DD or 'YYYY-MM-DD HH:MM', local time)
       -s, --session ID  session id prefix           --role user|assistant
       -t, --type LIST   text,thinking,tool_use,tool_result,meta,compact_summary,all (default text)
+      -a, --attr K=V    session has attribute K=V (or K with any value); repeatable, ANDed
       --live            exclude branches abandoned by rewind
       -n, --limit N     default 20                  -w, --width N  snippet width (default 160)
   cmem show <message-id> [-B N] [-A N] [-t LIST] [-w N]
       the conversation around a message, along its own branch (default -B 6 -A 10, -t text,tool_use)
   cmem log <session-id-prefix> [--head N | --tail N] [-t LIST] [-w N] [--all]
       a session's conversation in order (default -t text, live branch only)
-  cmem sessions [-p S] [--title S] [--since DATE] [--until DATE] [-n N]
+  cmem sessions [-p S] [-a K=V]... [--title S] [--since DATE] [--until DATE] [-n N]
+  cmem attr set [-s SESSION] KEY=VALUE...   attach attributes (default session: $CLAUDE_CODE_SESSION_ID)
+  cmem attr rm [-s SESSION] KEY[=VALUE]...
+  cmem attr list [-s SESSION] | --key KEY
   cmem stats
   cmem import [--all | <transcript.jsonl>...]
   cmem integration install|uninstall|status [claude]
@@ -62,6 +66,8 @@ func main() {
 		err = runLog(args)
 	case "sessions":
 		err = runSessions(args)
+	case "attr":
+		err = runAttr(args)
 	case "integration":
 		err = runIntegration(args)
 	case "stats":
@@ -153,6 +159,8 @@ func runSearch(args []string) error {
 	intFlag(fs, &o.Limit, 20, "n", "limit")
 	intFlag(fs, &o.Width, 160, "w", "width")
 	fs.BoolVar(&o.LiveOnly, "live", false, "")
+	fs.Var((*multiFlag)(&o.Attrs), "a", "")
+	fs.Var((*multiFlag)(&o.Attrs), "attr", "")
 	pos, err := parseInterleaved(fs, args)
 	if err != nil {
 		return err
@@ -219,6 +227,8 @@ func runSessions(args []string) error {
 	o := sessionsOpts{}
 	strFlag(fs, &o.Project, "p", "project")
 	strFlag(fs, &o.Title, "title")
+	fs.Var((*multiFlag)(&o.Attrs), "a", "")
+	fs.Var((*multiFlag)(&o.Attrs), "attr", "")
 	strFlag(fs, &o.Since, "since")
 	strFlag(fs, &o.Until, "until")
 	intFlag(fs, &o.Limit, 20, "n", "limit")

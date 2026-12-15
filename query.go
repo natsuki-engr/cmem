@@ -161,6 +161,7 @@ func resolveSession(db *sql.DB, prefix string) (string, error) {
 type searchOpts struct {
 	Query, Project, Since, Until, Session, Role string
 	Types                                       []string
+	Attrs                                       []string
 	Limit, Width                                int
 	LiveOnly                                    bool
 }
@@ -221,6 +222,11 @@ func search(db *sql.DB, w io.Writer, o searchOpts) error {
 		conds = append(conds, "m.session_id LIKE ? || '%'")
 		args = append(args, o.Session)
 	}
+	ac, aa, err := attrConds("m.session_id", o.Attrs)
+	if err != nil {
+		return err
+	}
+	conds, args = append(conds, ac...), append(args, aa...)
 	if o.Since != "" {
 		b, err := utcBound(o.Since, false)
 		if err != nil {
@@ -383,6 +389,9 @@ func printSessionHeader(db *sql.DB, w io.Writer, sessionID string) {
 	if cwd.Valid {
 		fmt.Fprintf(w, "cwd %s\n", cwd.String)
 	}
+	if attrs, err := loadAttrs(db, []string{sessionID}); err == nil {
+		printAttrs(w, "", attrs[sessionID])
+	}
 }
 
 type showOpts struct {
@@ -486,8 +495,11 @@ func show(db *sql.DB, w io.Writer, o showOpts) error {
 		printMsg(w, m, o.Width, false)
 	}
 	if more {
-		last := after[len(after)-1]
-		fmt.Fprintf(w, "-- more follows; continue with: cmem show %d -B 0 -A %d\n", last.ID, o.After)
+		from := hit.ID
+		if len(after) > 0 {
+			from = after[len(after)-1].ID
+		}
+		fmt.Fprintf(w, "-- more follows; continue with: cmem show %d -B 0 -A %d\n", from, max(o.After, 10))
 	}
 	return nil
 }
@@ -538,6 +550,7 @@ func logSession(db *sql.DB, w io.Writer, o logOpts) error {
 
 type sessionsOpts struct {
 	Project, Title, Since, Until string
+	Attrs                        []string
 	Limit                        int
 }
 
@@ -568,28 +581,49 @@ func listSessions(db *sql.DB, w io.Writer, o sessionsOpts) error {
 		conds = append(conds, "started_at < ?")
 		args = append(args, b)
 	}
+	ac, aa, err := attrConds("sessions.session_id", o.Attrs)
+	if err != nil {
+		return err
+	}
+	conds, args = append(conds, ac...), append(args, aa...)
 	rows, err := db.Query(`SELECT session_id, project, cwd, custom_title, ai_title, first_prompt, started_at, ended_at, message_count
 		FROM sessions WHERE `+strings.Join(conds, " AND ")+` ORDER BY ended_at DESC LIMIT ?`, append(args, o.Limit)...)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	type row struct {
+		sid                                         string
+		project, cwd, ctitle, atitle, first, st, en sql.NullString
+		count                                       int
+	}
+	var list []row
+	var ids []string
 	for rows.Next() {
-		var (
-			sid                                         string
-			project, cwd, ctitle, atitle, first, st, en sql.NullString
-			count                                       int
-		)
-		if err := rows.Scan(&sid, &project, &cwd, &ctitle, &atitle, &first, &st, &en, &count); err != nil {
+		var r row
+		if err := rows.Scan(&r.sid, &r.project, &r.cwd, &r.ctitle, &r.atitle, &r.first, &r.st, &r.en, &r.count); err != nil {
+			rows.Close()
 			return err
 		}
-		fmt.Fprintf(w, "%s %s - %s %4d msgs | %s\n", sid, localTime(st.String), localTime(en.String), count,
-			sessionLabel(project, cwd, ctitle, atitle))
-		if !ctitle.Valid && !atitle.Valid && first.Valid {
-			fmt.Fprintf(w, "    first prompt: %s\n", clip(oneLine(first.String), 120))
-		}
+		list = append(list, r)
+		ids = append(ids, r.sid)
 	}
-	return rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	attrs, err := loadAttrs(db, ids)
+	if err != nil {
+		return err
+	}
+	for _, r := range list {
+		fmt.Fprintf(w, "%s %s - %s %4d msgs | %s\n", r.sid, localTime(r.st.String), localTime(r.en.String), r.count,
+			sessionLabel(r.project, r.cwd, r.ctitle, r.atitle))
+		if !r.ctitle.Valid && !r.atitle.Valid && r.first.Valid {
+			fmt.Fprintf(w, "    first prompt: %s\n", clip(oneLine(r.first.String), 120))
+		}
+		printAttrs(w, "    ", attrs[r.sid])
+	}
+	return nil
 }
 
 func stats(db *sql.DB, w io.Writer) error {

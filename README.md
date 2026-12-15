@@ -92,13 +92,17 @@ cmem search <query...> [flags]   full-text search (newest first)
     --since DATE      --until DATE (YYYY-MM-DD or 'YYYY-MM-DD HH:MM', local time)
     -s, --session ID  session id prefix           --role user|assistant
     -t, --type LIST   text,thinking,tool_use,tool_result,meta,compact_summary,all (default text)
+    -a, --attr K=V    session has attribute K=V (or K with any value); repeatable, ANDed
     --live            exclude branches abandoned by rewind
     -n, --limit N     default 20                  -w, --width N  snippet width (default 160)
 cmem show <message-id> [-B N] [-A N] [-t LIST] [-w N]
     the conversation around a message, along its own branch (default -B 6 -A 10, -t text,tool_use)
 cmem log <session-id-prefix> [--head N | --tail N] [-t LIST] [-w N] [--all]
     a session's conversation in order (default -t text, live branch only)
-cmem sessions [-p S] [--title S] [--since DATE] [--until DATE] [-n N]
+cmem sessions [-p S] [-a K=V]... [--title S] [--since DATE] [--until DATE] [-n N]
+cmem attr set [-s SESSION] KEY=VALUE...   attach attributes (default session: $CLAUDE_CODE_SESSION_ID)
+cmem attr rm [-s SESSION] KEY[=VALUE]...
+cmem attr list [-s SESSION] | --key KEY
 cmem stats
 cmem import [--all | <transcript.jsonl>...]
 cmem integration install|uninstall|status [claude]
@@ -117,6 +121,25 @@ $ cmem show 1545 -B 4 -A 4
 ```
 
 Flags may come before or after the positional arguments. Output is plain text with size limits, so an agent can read it directly.
+
+### Session attributes
+
+A session can carry `key=value` attributes, so that a workflow can record facts that are not in the transcript, such as the topic of a session or the branch it was for:
+
+```sh
+cmem attr set topic=login branch=fix/login-timeout   # the current session ($CLAUDE_CODE_SESSION_ID)
+cmem attr set -s 9f1c2b7a topic=billing              # an earlier session, by id prefix
+cmem sessions -a topic=login                         # sessions on a topic
+cmem sessions -a branch=fix/login-timeout            # sessions recorded with a branch
+cmem search timeout -a topic=billing                 # full-text search within them
+cmem attr list --key topic                           # the values in use, with session counts
+```
+
+- A key can have several values, for example a session that covered two topics.
+- Keys use `a-z`, `0-9`, `_`, `.` and `-`. Values are free text.
+- `sessions`, `show` and `log` print a session's attributes. Search hits do not, to keep the output short.
+- The current session can get attributes during its first turn, before its transcript is imported.
+- Git branches are not recorded automatically, because a session can switch branches partway through (see Caveats). When the branch matters, record it as an attribute, like `branch=` above.
 
 ### Search behaviour
 
@@ -148,6 +171,8 @@ Per session, cmem keeps:
 - the start and end times
 - the first prompt
 - the title: the `/rename` title (`custom-title`) or the automatic one (`ai-title`). For each, the last value in the transcript wins.
+
+Session attributes (`cmem attr`) are stored only in the database. They cannot be rebuilt from transcripts, and re-imports never touch them.
 
 The database is `~/.local/share/cmem/cmem.db`, created with mode 0600. It holds full conversations, including tool output, so treat it as sensitive. Errors go to `~/.local/share/cmem/cmem.log`. The log never contains conversation content.
 
@@ -198,12 +223,13 @@ So the rule is: when one parent has two or more *prompt* children (user text, no
 - `nodes`: `(session_id, uuid, parent_uuid, line_no, is_prompt)` for every line that has a uuid.
 - `messages`: one row per content block, with `role`, `block_type`, `content`, `tool_name`, `tool_use_id`, `is_error`, `timestamp` and `abandoned_root`.
 - `images`: decoded image data.
+- `attrs`: `(session_id, key, value, source, created_at)`. `source` is `manual` for `cmem attr set`. It leaves room for attributes extracted automatically later.
 - `messages_fts`: an external-content FTS5 table over `messages.content`, `tokenize='trigram'`, kept in sync by triggers.
 
 ## Caveats
 
 - The transcript format is internal to Claude Code and can change in any release. Lines that cannot be parsed are counted and logged. If a release changes the line structure, check `cmem import` and `cmem.log`.
-- Git branches are not stored. A session can switch branches partway through, so one branch per session would be misleading. When work had its own worktree, `-p` matches the worktree's directory name.
+- Git branches are not stored. A session can switch branches partway through, so one branch per session would be misleading. When the branch matters, record it as a session attribute (`cmem attr set branch=...`). When work had its own worktree, `-p` matches the worktree's directory name.
 - Sessions are told apart only by their folder and transcript. cmem does not track git remotes or group worktrees.
 - `LIKE` searches scan every message. They are fast enough for tens of thousands of rows, but they do not use the index.
 
