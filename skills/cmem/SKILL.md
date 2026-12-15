@@ -1,11 +1,11 @@
 ---
 name: cmem
-description: Search and read past Claude Code conversations with cmem (SQLite full-text search). Use it when you need to recall earlier discussions, decisions or investigations ("we decided this before", "what did we try last time?", "why did we drop option B?"), or when you need the part of the current session that compaction removed from context.
+description: Search and read past Claude Code and OpenCode conversations with cmem (SQLite full-text search). Use it when you need to recall earlier discussions, decisions or investigations ("we decided this before", "what did we try last time?", "why did we drop option B?"), or when you need the part of the current session that compaction removed from context.
 ---
 
 # Recall past conversations with cmem
 
-Every Claude Code session is imported into `~/.local/share/cmem/cmem.db` by hooks (`Stop` and `SessionEnd`). This covers user messages, assistant replies, thinking, and tool calls with their results. The conversations stay in the database after Claude Code deletes the transcripts (`cleanupPeriodDays`, 30 days by default).
+Claude Code sessions are imported into `~/.local/share/cmem/cmem.db` by hooks (`Stop` and `SessionEnd`). OpenCode sessions are imported via its API by a plugin after each execution. The database keeps the conversations even after the source transcripts are removed.
 Run `cmem` from Bash. Its output is size-limited, so you can read it directly.
 
 ## Steps
@@ -48,3 +48,4 @@ Run `cmem` from Bash. Its output is size-limited, so you can read it directly.
 - `cmem stats` shows the counts and the database location.
 - Import errors are logged to `~/.local/share/cmem/cmem.log`. The log never contains conversation content.
 - If an import seems to be missing, run `cmem import --all`. Unchanged files are skipped, so it is safe to run at any time.
+- For OpenCode, run `cmem import --opencode` to backfill or repair missing sessions. Check `cmem integration status opencode` for the automatic importer.

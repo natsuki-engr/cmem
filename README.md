@@ -1,10 +1,10 @@
 # cmem
 
-Full-text recall of past Claude Code conversations, for agents.
+Full-text recall of past Claude Code and OpenCode conversations, for agents.
 
 cmem copies Claude Code session transcripts (`~/.claude/projects/<project>/<session>.jsonl`) into a SQLite database with an FTS5 trigram index. An agent can then search and read past conversations from the command line: earlier decisions, approaches that were tried and dropped, and why.
 
-There is no resident process and no MCP server. Claude Code hooks import each transcript as it grows. Agents read the database through the `cmem` CLI, which a skill tells them how to use.
+There is no cmem resident process and no MCP server. Claude Code hooks import transcripts as they grow; an OpenCode plugin imports sessions via the OpenCode V2 API after each execution. Agents read the database through the `cmem` CLI, which a skill tells them how to use.
 
 ## Why
 
@@ -16,7 +16,7 @@ Compaction does not lose data: the JSONL keeps everything before the `compact_bo
 
 ## Requirements
 
-- Go 1.24+
+- Go 1.25+
 - Linux or macOS. The hook detaches the import with `setsid`.
 
 The SQLite driver is `modernc.org/sqlite`, which needs no cgo. Its first build compiles a large amount of generated code and is heavy on CPU and disk I/O. To keep the machine usable during it, lower the priority:
@@ -29,7 +29,7 @@ Later builds use the build cache and take a few seconds.
 
 ## Install
 
-Installing cmem takes three steps: the binary, the hooks, and the skill.
+Installing cmem takes three steps: the binary, the integration, and the skill.
 
 ### 1. Binary
 
@@ -37,7 +37,7 @@ Installing cmem takes three steps: the binary, the hooks, and the skill.
 go build -o cmem .
 install -m 755 cmem ~/.local/bin/cmem
 
-# One-time import of existing transcripts. Re-running it is cheap: unchanged files are skipped.
+# One-time import of existing Claude Code transcripts:
 cmem import --all
 ```
 
@@ -83,6 +83,20 @@ gh skill install ./cmem cmem --from-local --agent claude-code --scope user
 ```
 
 A local install copies the files. After you change `skills/cmem/SKILL.md`, run the command again with `-f`.
+
+### OpenCode
+
+With the binary installed in its final location:
+
+```sh
+cmem integration install opencode
+cmem import --opencode                 # one-time backfill of existing sessions
+cmem integration status opencode
+```
+
+The install writes a global plugin to `~/.config/opencode/plugins/cmem.ts` (or `$XDG_CONFIG_HOME/opencode/plugins/cmem.ts`). It subscribes to execution-completion events and runs `cmem import --opencode --session <id>` in the background. It does not send conversation content to an external service: the `opencode api` command reads from your local OpenCode service. If the binary moves, rerun install. `cmem integration uninstall opencode` removes only the cmem plugin; it does not delete imported data.
+
+OpenCode discovers the same skill from `~/.claude/skills/cmem` if you have already installed it for Claude Code. Alternatively, install it in `~/.config/opencode/skills/cmem/SKILL.md` using your preferred skill installer. OpenCode sessions are stored as `opencode:ses_…` in the shared database so IDs do not collide. The OpenCode import stores user text, assistant text/reasoning, and tool inputs/results; it deliberately excludes attached skill bodies, binary media, and model-native metadata. Session snapshots may be replaced as they change, but manual attributes remain.
 
 ## Usage
 

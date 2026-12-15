@@ -18,13 +18,13 @@ type cli struct {
 	Attr        attrCmd        `cmd:"" help:"Manage key=value attributes attached to sessions."`
 	Stats       statsCmd       `cmd:"" help:"Show database counts."`
 	Import      importCmd      `cmd:"" help:"Import transcripts into the database."`
-	Integration integrationCmd `cmd:"" help:"Register or remove the Claude Code hooks and permission."`
+	Integration integrationCmd `cmd:"" help:"Register or remove agent integrations."`
 	Hook        hookCmd        `cmd:"" hidden:"" help:"Claude Code hook entry point: reads the hook input on stdin."`
 }
 
-const description = `Recall past Claude Code conversations.
+const description = `Recall past Claude Code and OpenCode conversations.
 
-Transcripts are imported into SQLite by Claude Code hooks; agents search them with this CLI.`
+Sessions are imported into SQLite by agent integrations; agents search them with this CLI.`
 
 var allTypes = []string{"text", "thinking", "tool_use", "tool_result", "meta", "compact_summary"}
 
@@ -163,12 +163,23 @@ func (c *attrListCmd) Run() error {
 // ---- import / hook / integration ----
 
 type importCmd struct {
-	Files []string `arg:"" optional:"" name:"transcript.jsonl" help:"Transcripts to import."`
-	All   bool     `help:"Import every transcript under the Claude Code projects directory."`
-	Quiet bool     `help:"Print nothing on success."`
+	Files    []string `arg:"" optional:"" name:"transcript.jsonl" help:"Transcripts to import."`
+	All      bool     `help:"Import every transcript under the Claude Code projects directory."`
+	OpenCode bool     `name:"opencode" help:"Import OpenCode sessions via the OpenCode API."`
+	Session  string   `help:"With --opencode, import only this session ID."`
+	Quiet    bool     `help:"Print nothing on success."`
 }
 
 func (c *importCmd) Run() error {
+	if c.OpenCode {
+		if c.All || len(c.Files) != 0 {
+			return fmt.Errorf("--opencode cannot be combined with --all or transcript files")
+		}
+		return importOpenCode(c.Session, c.Quiet)
+	}
+	if c.Session != "" {
+		return fmt.Errorf("--session requires --opencode")
+	}
 	files := c.Files
 	if c.All {
 		var err error
@@ -200,15 +211,30 @@ type integrationCmd struct {
 }
 
 type integrationInstallCmd struct {
-	Target string `arg:"" optional:"" default:"claude" enum:"claude" help:"Agent to integrate with (only claude)."`
+	Target string `arg:"" optional:"" default:"claude" enum:"claude,opencode" help:"Agent to integrate with."`
 }
 type integrationUninstallCmd struct {
-	Target string `arg:"" optional:"" default:"claude" enum:"claude" help:"Agent to integrate with (only claude)."`
+	Target string `arg:"" optional:"" default:"claude" enum:"claude,opencode" help:"Agent to integrate with."`
 }
 type integrationStatusCmd struct {
-	Target string `arg:"" optional:"" default:"claude" enum:"claude" help:"Agent to integrate with (only claude)."`
+	Target string `arg:"" optional:"" default:"claude" enum:"claude,opencode" help:"Agent to integrate with."`
 }
 
-func (integrationInstallCmd) Run() error   { return integrationInstall() }
-func (integrationUninstallCmd) Run() error { return integrationUninstall() }
-func (integrationStatusCmd) Run() error    { return integrationStatus() }
+func (c integrationInstallCmd) Run() error {
+	if c.Target == "opencode" {
+		return installOpenCode()
+	}
+	return integrationInstall()
+}
+func (c integrationUninstallCmd) Run() error {
+	if c.Target == "opencode" {
+		return uninstallOpenCode()
+	}
+	return integrationUninstall()
+}
+func (c integrationStatusCmd) Run() error {
+	if c.Target == "opencode" {
+		return statusOpenCode()
+	}
+	return integrationStatus()
+}
