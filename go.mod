@@ -1,4 +1,4 @@
-module cmem
+module github.com/natsuki-engr/cmem
 
 go 1.25.0
 

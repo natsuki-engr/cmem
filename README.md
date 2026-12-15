@@ -35,11 +35,22 @@ Installing cmem takes three steps: the binary, the integration, and the skill.
 
 ### 1. Binary
 
+Install from GitHub (the executable is placed in `$(go env GOPATH)/bin`, which must be on your `PATH`):
+
+```sh
+go install github.com/natsuki-engr/cmem@latest
+```
+
+Or build from a local checkout:
+
 ```sh
 go build -o cmem .
 install -m 755 cmem ~/.local/bin/cmem
+```
 
-# One-time import of existing Claude Code transcripts:
+Import existing Claude Code transcripts once:
+
+```sh
 cmem import --all
 ```
 
@@ -79,7 +90,7 @@ The agent skill is [`skills/cmem`](skills/cmem). It tells agents when to use cme
 Install it with the GitHub CLI (`gh skill` is in preview):
 
 ```sh
-gh skill install <owner>/cmem cmem --agent claude-code --scope user
+gh skill install natsuki-engr/cmem cmem --agent claude-code --scope user
 # or from a local checkout:
 gh skill install ./cmem cmem --from-local --agent claude-code --scope user
 ```
