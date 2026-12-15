@@ -36,6 +36,8 @@ usage:
   cmem sessions [-p S] [--title S] [--since DATE] [--until DATE] [-n N]
   cmem stats
   cmem import [--all | <transcript.jsonl>...]
+  cmem integration install|uninstall|status [claude]
+      register the import hooks and the Bash(cmem:*) permission in ~/.claude/settings.json
   cmem hook                          (Claude Code hook: reads the hook JSON on stdin)
 `
 
@@ -60,6 +62,8 @@ func main() {
 		err = runLog(args)
 	case "sessions":
 		err = runSessions(args)
+	case "integration":
+		err = runIntegration(args)
 	case "stats":
 		err = withDB(func(db *sql.DB) error { return stats(db, os.Stdout) })
 	case "help", "-h", "--help":

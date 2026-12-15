@@ -29,6 +29,10 @@ Later builds use the build cache and take a few seconds.
 
 ## Install
 
+Installing cmem takes three steps: the binary, the hooks, and the skill.
+
+### 1. Binary
+
 ```sh
 go build -o cmem .
 install -m 755 cmem ~/.local/bin/cmem
@@ -37,36 +41,48 @@ install -m 755 cmem ~/.local/bin/cmem
 cmem import --all
 ```
 
-### Hooks
+### 2. Hooks
 
-Add the following to `~/.claude/settings.json`:
-
-```json
-{
-  "hooks": {
-    "Stop": [
-      { "hooks": [{ "type": "command", "command": "/home/<you>/.local/bin/cmem hook", "timeout": 10 }] }
-    ],
-    "SessionEnd": [
-      { "hooks": [{ "type": "command", "command": "/home/<you>/.local/bin/cmem hook", "timeout": 10 }] }
-    ]
-  },
-  "permissions": {
-    "allow": ["Bash(cmem:*)"]
-  }
-}
+```sh
+cmem integration install claude
 ```
 
-The two hooks:
+This registers two hooks and one permission rule in `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`):
 
-- `Stop` imports after every turn, so the database is at most one turn behind.
-- `SessionEnd` covers sessions that end without a final `Stop`.
+- a `Stop` hook, which imports after every turn, so the database is at most one turn behind
+- a `SessionEnd` hook, which covers sessions that end without a final `Stop`
+- the `Bash(cmem:*)` permission rule, so agents can run the CLI without a prompt
 
-`cmem hook` reads `transcript_path` from the hook input on stdin, starts `cmem import` in a detached process and returns at once. It never fails the hook and never delays the turn.
+Both hooks run `<absolute path of this binary> hook --integration=N`. `cmem hook` reads `transcript_path` from the hook input on stdin, starts `cmem import` in a detached process and returns at once. It never fails the hook and never delays the turn.
 
-### Skill
+How the command edits the file:
 
-Put a skill in `~/.claude/skills/cmem/SKILL.md` that tells agents when to use cmem (for example, "we decided this before", "what did we try last time") and how: `search`, then `show`. The skill only loads when it is relevant, so it adds nothing to the context of other sessions.
+- It is idempotent. It removes every earlier cmem hook entry before adding the current ones.
+- It leaves other hooks and settings untouched, and keeps the order of keys.
+- Before writing, it copies the previous file to `settings.json.cmem-backup`.
+
+To check or remove the setup:
+
+```sh
+cmem integration status      # current / outdated / not installed, and whether the skill is installed
+cmem integration uninstall   # removes the cmem hooks and the permission rule
+```
+
+`N` is the integration version. When a new release changes the hook entries, `status` reports `outdated` until `install` is run again. Run `install` again also after moving the binary, because the hooks use its absolute path.
+
+### 3. Skill
+
+The agent skill is [`skills/cmem`](skills/cmem). It tells agents when to use cmem (for example, "we decided this before" or "what did we try last time") and how: `search`, then `show`. A skill loads only when it is relevant, so it adds nothing to the context of unrelated sessions.
+
+Install it with the GitHub CLI (`gh skill` is in preview):
+
+```sh
+gh skill install <owner>/cmem cmem --agent claude-code --scope user
+# or from a local checkout:
+gh skill install ./cmem cmem --from-local --agent claude-code --scope user
+```
+
+A local install copies the files. After you change `skills/cmem/SKILL.md`, run the command again with `-f`.
 
 ## Usage
 
@@ -85,6 +101,7 @@ cmem log <session-id-prefix> [--head N | --tail N] [-t LIST] [-w N] [--all]
 cmem sessions [-p S] [--title S] [--since DATE] [--until DATE] [-n N]
 cmem stats
 cmem import [--all | <transcript.jsonl>...]
+cmem integration install|uninstall|status [claude]
 cmem hook
 ```
 
