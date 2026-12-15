@@ -1,5 +1,7 @@
 # cmem
 
+**cmem** stands for **Conversation Memory**.
+
 Full-text recall of past Claude Code and OpenCode conversations, for agents.
 
 cmem copies Claude Code session transcripts (`~/.claude/projects/<project>/<session>.jsonl`) into a SQLite database with an FTS5 trigram index. An agent can then search and read past conversations from the command line: earlier decisions, approaches that were tried and dropped, and why.
