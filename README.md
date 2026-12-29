@@ -24,7 +24,10 @@ Compaction does not lose data: the JSONL keeps everything before the `compact_bo
 The SQLite driver is `modernc.org/sqlite`, which needs no cgo. Its first build compiles a large amount of generated code and is heavy on CPU and disk I/O. To keep the machine usable during it, lower the priority:
 
 ```sh
+# Linux
 nice -n 19 ionice -c3 env GOMAXPROCS=2 GOFLAGS=-p=1 go build -o cmem .
+# macOS
+taskpolicy -b env GOMAXPROCS=2 GOFLAGS=-p=1 go build -o cmem .
 ```
 
 Later builds use the build cache and take a few seconds.
@@ -35,7 +38,7 @@ Installing cmem takes three steps: the binary, the integration, and the skill.
 
 ### 1. Binary
 
-Install from GitHub (the executable is placed in `$(go env GOPATH)/bin`, which must be on your `PATH`):
+Install from GitHub (the executable is placed in `$(go env GOBIN)`, or in `$(go env GOPATH)/bin` when that is empty; the directory must be on your `PATH`):
 
 ```sh
 go install github.com/natsuki-engr/cmem@latest
