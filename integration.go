@@ -189,11 +189,19 @@ func (s *settings) save() error {
 			return err
 		}
 	}
-	tmp := s.path + ".cmem-tmp"
+	// Renaming onto a symlink would replace the link itself (settings kept in
+	// a dotfiles repository): write to the file it points to.
+	target := s.path
+	if _, err := os.Lstat(s.path); err == nil {
+		if target, err = filepath.EvalSymlinks(s.path); err != nil {
+			return err
+		}
+	}
+	tmp := target + ".cmem-tmp"
 	if err := os.WriteFile(tmp, out.Bytes(), s.mode); err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.path)
+	return os.Rename(tmp, target)
 }
 
 type hookEntryCmd struct {
@@ -391,6 +399,12 @@ func integrationInstall() error {
 	if err != nil {
 		return err
 	}
+	return installClaude(cmd)
+}
+
+// installClaude registers cmd as the cmem hook command, replacing any cmem
+// hooks already there.
+func installClaude(cmd string) error {
 	s, err := loadSettings()
 	if err != nil {
 		return err
