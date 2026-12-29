@@ -516,7 +516,7 @@ func integrationStatus() error {
 	if _, err := os.Stat(skill); err == nil {
 		fmt.Printf("skill: installed (%s)\n", skill)
 	} else {
-		fmt.Printf("skill: not installed; run: gh skill install <owner>/cmem cmem --agent claude-code --scope user\n")
+		fmt.Printf("skill: not installed; run: gh skill install natsuki-engr/cmem cmem --agent claude-code --scope user\n")
 	}
 	return nil
 }
